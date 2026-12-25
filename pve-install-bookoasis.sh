@@ -264,6 +264,8 @@ install_inside() {
         sudo -u "$APP_USER" git -C "$APP_DIR" pull --ff-only
     else
         # Clone into a temp dir and merge (useradd may have left skeleton dotfiles in APP_DIR)
+        mkdir -p "${APP_DIR}.clone"
+        chown "$APP_USER:$APP_USER" "${APP_DIR}.clone"
         sudo -u "$APP_USER" git clone --depth 1 "$REPO_URL" "${APP_DIR}.clone" \
             || msg_error "git clone failed: $REPO_URL"
         ( shopt -s dotglob nullglob; mv -f "${APP_DIR}.clone"/* "$APP_DIR"/ )
