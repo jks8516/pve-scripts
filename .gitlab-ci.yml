@@ -1,9 +1,0 @@
-pages:
-  stage: deploy
-  script:
-    - echo "Pages 배포: public/ 폴더 그대로 사용"
-  artifacts:
-    paths:
-      - public
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
