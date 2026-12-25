@@ -83,6 +83,7 @@ const host = document.getElementById("list");
 SCRIPTS.forEach((s, i) => {
   const url = BASE + s.file;
   const hostInstall = `SCRIPT_URL="${url}" \\\nbash -c "$(curl -fsSL ${url})"`;
+  const askInstall = `ASK=1 bash -c "$(curl -fsSL ${url})"`;
   const insideInstall = `curl -fsSL ${url} | bash -s -- --inside`;
   const el = document.createElement("div");
   el.className = "card";
@@ -94,6 +95,12 @@ SCRIPTS.forEach((s, i) => {
     <div class="cmdbox">
       <pre id="host-${i}">${esc(hostInstall)}</pre>
       <button class="copy" data-target="host-${i}">복사</button>
+    </div>
+
+    <div class="cmdlabel">대화형 설정 후 설치 (VMID·저장소·사양 등을 물어서 진행)</div>
+    <div class="cmdbox">
+      <pre id="ask-${i}">${esc(askInstall)}</pre>
+      <button class="copy" data-target="ask-${i}">복사</button>
     </div>
 
     <div class="cmdlabel">이미 있는 LXC 안에서 (설치만)</div>

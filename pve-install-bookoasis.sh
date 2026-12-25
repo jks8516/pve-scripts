@@ -6,6 +6,8 @@
 #
 #  Run on the Proxmox HOST: creates an LXC (Debian 12) and installs inside it.
 #    bash -c "$(curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh)"
+#  Interactive setup first (whiptail dialogs, like community-scripts.org options):
+#    ASK=1 bash -c "$(curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh)"
 #  Run INSIDE an existing LXC (install only):
 #    bash pve-install-bookoasis.sh --inside
 #
@@ -13,6 +15,10 @@
 #    CTID=101                # desired VMID (default: next free, auto)
 #    STORAGE=local-lvm       # rootfs storage (default: auto-detected via pvesm)
 #    BRIDGE=vmbr0            # network bridge
+#    CT_CORES=2              # CPU cores (default 2)
+#    CT_MEMORY=2048          # memory MB (default 2048)
+#    CT_DISK=8               # disk GB (default 8)
+#    ASK=1                   # interactive whiptail setup before install
 #    PASSWORD=xxxx           # container root password (default: random)
 #    BOOKS_PATH=/mnt/books   # bind-mount host books dir into CT at /data/books (ro)
 #    WITH_REDIS=1            # install Redis cache (default 1, 0 = skip)
@@ -35,7 +41,12 @@ TEMPLATE_BASE="${TEMPLATE_BASE:-debian-12-standard}"
 BOOKS_PATH="${BOOKS_PATH:-}"
 WITH_REDIS="${WITH_REDIS:-1}"
 RUN_INSIDE=0
-[[ "${1:-}" == "--inside" ]] && RUN_INSIDE=1
+RUN_CONFIG=0
+for a in "$@"; do
+    [[ "$a" == "--inside" ]] && RUN_INSIDE=1
+    [[ "$a" == "--config" ]] && RUN_CONFIG=1
+done
+[[ "${ASK:-0}" == "1" ]] && RUN_CONFIG=1
 
 msg_info()  { echo -e "\e[1;34mTASK: $1\e[0m\n"; }
 msg_ok()    { echo -e "\e[32m_COMPLETED: $1\e[0m\n"; }
@@ -56,6 +67,93 @@ detect_storage() {
     [ -z "$s" ] && s=$(pvesm status -content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1}' | head -1)
     [ -n "$s" ] || msg_error "No active storage with 'Container rootdir' content found (check 'pvesm status')."
     STORAGE="$s"
+}
+
+# Interactive setup, like community-scripts.org "Advanced" options.
+# Uses whiptail dialogs when available (shipped with Proxmox), plain prompts otherwise.
+ask_config() {
+    local tmp sel
+    tmp=$(mktemp)
+
+    # VMID
+    local nextid=""
+    if [ -z "$CTID" ]; then
+        var_nextid; nextid="$CTID"; CTID=""
+    fi
+    if command -v whiptail >/dev/null 2>&1; then
+        CTID=$(whiptail --inputbox "Container VMID" 10 60 "${nextid:-$CTID}" 3>&1 1>&2 2>&3) || exit 0
+    else
+        read -e -p "Container VMID [${nextid:-$CTID}]: " CTID
+        CTID="${CTID:-${nextid:-$CTID}}"
+    fi
+    [ -z "$CTID" ] && msg_error "VMID is required."
+
+    # Storage
+    detect_storage
+    local def_storage="$STORAGE"
+    if command -v whiptail >/dev/null 2>&1; then
+        local opts=()
+        while read -r s; do opts+=("$s" ""); done < <(pvesm status -content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1}')
+        if [ ${#opts[@]} -gt 0 ]; then
+            sel=$(whiptail --menu "Rootfs storage" 15 60 7 "${opts[@]}" 3>&1 1>&2 2>&3) || exit 0
+            [ -n "$sel" ] && STORAGE="$sel"
+        else
+            STORAGE="$def_storage"
+        fi
+    else
+        read -e -p "Rootfs storage [${def_storage}]: " sel
+        STORAGE="${sel:-$def_storage}"
+    fi
+
+    # Bridge
+    local def_bridge="$BRIDGE"
+    local bridges
+    bridges=$(ls -d /sys/class/net/vmbr* 2>/dev/null | xargs -r -n1 basename)
+    if command -v whiptail >/dev/null 2>&1 && [ -n "$bridges" ]; then
+        local bopts=()
+        while read -r b; do bopts+=("$b" ""); done <<< "$bridges"
+        sel=$(whiptail --menu "Network bridge" 15 60 7 "${bopts[@]}" 3>&1 1>&2 2>&3) || exit 0
+        [ -n "$sel" ] && BRIDGE="$sel"
+    else
+        read -e -p "Network bridge [${def_bridge}]: " sel
+        BRIDGE="${sel:-$def_bridge}"
+    fi
+
+    # Resources
+    if command -v whiptail >/dev/null 2>&1; then
+        CT_CORES=$(whiptail --inputbox "CPU cores" 10 60 "${CT_CORES:-2}" 3>&1 1>&2 2>&3) || exit 0
+        CT_MEMORY=$(whiptail --inputbox "Memory (MB)" 10 60 "${CT_MEMORY:-2048}" 3>&1 1>&2 2>&3) || exit 0
+        CT_DISK=$(whiptail --inputbox "Disk size (GB)" 10 60 "${CT_DISK:-8}" 3>&1 1>&2 2>&3) || exit 0
+    else
+        read -e -p "CPU cores [${CT_CORES:-2}]: " sel;      CT_CORES="${sel:-${CT_CORES:-2}}"
+        read -e -p "Memory MB [${CT_MEMORY:-2048}]: " sel;  CT_MEMORY="${sel:-${CT_MEMORY:-2048}}"
+        read -e -p "Disk GB [${CT_DISK:-8}]: " sel;         CT_DISK="${sel:-${CT_DISK:-8}}"
+    fi
+
+    # Books path (optional)
+    if command -v whiptail >/dev/null 2>&1; then
+        sel=$(whiptail --inputbox "Host books folder to mount at /data/books (empty = skip)" 10 70 "${BOOKS_PATH}" 3>&1 1>&2 2>&3) || exit 0
+        BOOKS_PATH="$sel"
+    else
+        read -e -p "Host books folder to mount (empty = skip) [${BOOKS_PATH}]: " sel
+        BOOKS_PATH="$sel"
+    fi
+
+    # Redis
+    local redis_def="ON"
+    [ "$WITH_REDIS" = "0" ] && redis_def="OFF"
+    if command -v whiptail >/dev/null 2>&1; then
+        whiptail --yesno "Install Redis (recommended cache)?" --yes-button "Yes" --no-button "No" 10 60 || WITH_REDIS=0
+    else
+        read -e -p "Install Redis? [Y/n]: " sel
+        [[ "$sel" =~ ^[Nn] ]] && WITH_REDIS=0
+    fi
+
+    rm -f "$tmp"
+    echo
+    echo "  VMID=${CTID} STORAGE=${STORAGE} BRIDGE=${BRIDGE} CORES=${CT_CORES:-2} MEMORY=${CT_MEMORY:-2048} DISK=${CT_DISK:-8}"
+    echo "  BOOKS_PATH=${BOOKS_PATH:-<none>} REDIS=${WITH_REDIS}"
+    echo
 }
 
 # ============================================================================
@@ -91,10 +189,10 @@ create_container() {
     msg_info "Create container (VMID: ${CTID})"
     pct create "$CTID" "local:vztmpl/${TEMPLATE}" \
         --unprivileged 1 \
-        --cores 2 \
-        --memory 2048 \
+        --cores "${CT_CORES:-2}" \
+        --memory "${CT_MEMORY:-2048}" \
         --swap 512 \
-        --rootfs "${STORAGE}:8" \
+        --rootfs "${STORAGE}:${CT_DISK:-8}" \
         --net0 name=eth0,bridge=${BRIDGE},ip=dhcp \
         --onboot 1 \
         --hostname bookoasis \
@@ -226,5 +324,10 @@ EOF
 if [ "$RUN_INSIDE" = "1" ]; then
     install_inside
 else
+    # --config (or ASK=1): interactive setup like community-scripts.org
+    if [ "$RUN_CONFIG" = "1" ]; then
+        [ -t 0 ] || msg_error "--config needs a terminal (or pass CTID=, STORAGE=, ... as env vars)."
+        ask_config
+    fi
     create_container
 fi

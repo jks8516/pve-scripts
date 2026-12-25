@@ -21,7 +21,13 @@ bash -c "$(curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasi
 curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh | bash -s -- --inside
 ```
 
-옵션은 명령 앞에 `KEY=value` 형태로 붙입니다 (`CTID`, `STORAGE`, `BRIDGE`, `PASSWORD`, `BOOKS_PATH`, `WITH_REDIS`).
+옵션은 명령 앞에 `KEY=value` 형태로 붙입니다 (`CTID`, `STORAGE`, `BRIDGE`, `CT_CORES`, `CT_MEMORY`, `CT_DISK`, `PASSWORD`, `BOOKS_PATH`, `WITH_REDIS`).
+
+대화형 설정(VMID·저장소·사양 등을 whiptail로 물어서 진행)을 쓰려면:
+
+```bash
+ASK=1 bash -c "$(curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh)"
+```
 
 ## 저장소 구조
 
