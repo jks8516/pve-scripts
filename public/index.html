@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pve-scripts — 개인용 Proxmox Helper Scripts</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d;
+    --fg: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --ok: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 -apple-system, "Segoe UI", "Noto Sans KR", sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 32px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 20px; margin-bottom: 24px;
+  }
+  .card h2 { font-size: 18px; margin: 0 0 2px; }
+  .card .desc { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .cmdlabel { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 4px; }
+  .cmdbox { display: flex; gap: 8px; align-items: stretch; }
+  pre {
+    flex: 1; margin: 0; padding: 12px; overflow-x: auto;
+    background: #0a0d12; border: 1px solid var(--border); border-radius: 8px;
+    font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    white-space: pre; tab-size: 2;
+  }
+  button.copy {
+    flex: 0 0 auto; align-self: flex-start; padding: 9px 14px; cursor: pointer;
+    background: #21262d; color: var(--fg); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 13px; transition: .15s;
+  }
+  button.copy:hover { border-color: var(--accent); color: var(--accent); }
+  button.copy.done { border-color: var(--ok); color: var(--ok); }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 14px; user-select: none; }
+  pre.src { max-height: 480px; margin-top: 10px; }
+  .foot { color: var(--muted); font-size: 13px; margin-top: 40px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px);
+    background: var(--ok); color: #04120a; font-weight: 600;
+    padding: 10px 20px; border-radius: 999px; opacity: 0; transition: .25s;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>pve-scripts</h1>
+  <div class="sub">개인용 Proxmox VE helper scripts · GitLab Pages 서빙</div>
+  <div id="list"></div>
+  <div class="foot">
+    옵션(CTID, STORAGE, BRIDGE, PASSWORD, BOOKS_PATH, WITH_REDIS)은 명령 앞에
+    <code>KEY=value</code> 형태로 붙이면 됩니다. 예:<br>
+    <code>CTID=101 BOOKS_PATH=/mnt/nas/books bash -c "$(curl -fsSL …)"</code>
+  </div>
+</div>
+<div class="toast" id="toast">클립보드에 복사했습니다</div>
+
+<script>
+// ── 스크립트 목록: 새 스크립트는 여기 항목만 추가하면 됩니다 ──────────────
+const SCRIPTS = [
+  {
+    file: "pve-install-bookoasis.sh",
+    name: "BookOasis (북 오아시스)",
+    desc: "BookOasis_stable을 LXC(Debian 12)로 설치 — venv + systemd 서비스, Redis 선택 연동, 포트 5930",
+    repo: "https://github.com/leeyj/BookOasis_stable",
+  },
+];
+
+// Pages 배포 위치 기준 URL (로컬에서 열 때도 동작)
+const BASE = new URL("./", location.href).href;
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+const host = document.getElementById("list");
+SCRIPTS.forEach((s, i) => {
+  const url = BASE + s.file;
+  const hostInstall = `SCRIPT_URL="${url}" \\\nbash -c "$(curl -fsSL ${url})"`;
+  const insideInstall = `curl -fsSL ${url} | bash -s -- --inside`;
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `
+    <h2>${esc(s.name)}</h2>
+    <div class="desc">${esc(s.desc)} · <a href="${esc(s.repo)}" target="_blank" rel="noopener" style="color:var(--accent)">원본 프로젝트</a></div>
+
+    <div class="cmdlabel">Proxmox 호스트에서 (LXC 생성 + 설치)</div>
+    <div class="cmdbox">
+      <pre id="host-${i}">${esc(hostInstall)}</pre>
+      <button class="copy" data-target="host-${i}">복사</button>
+    </div>
+
+    <div class="cmdlabel">이미 있는 LXC 안에서 (설치만)</div>
+    <div class="cmdbox">
+      <pre id="inside-${i}">${esc(insideInstall)}</pre>
+      <button class="copy" data-target="inside-${i}">복사</button>
+    </div>
+
+    <details>
+      <summary>스크립트 내용 보기 / 복사</summary>
+      <div class="cmdbox">
+        <pre class="src" id="src-${i}">불러오는 중…</pre>
+        <button class="copy" data-target="src-${i}">복사</button>
+      </div>
+    </details>
+  `;
+  host.appendChild(el);
+
+  // <details> 펼칠 때 소스 fetch (처음에만)
+  el.querySelector("details").addEventListener("toggle", async (e) => {
+    const pre = document.getElementById("src-" + i);
+    if (!e.target.open || pre.dataset.loaded) return;
+    try {
+      const res = await fetch(url);
+      pre.textContent = await res.text();
+      pre.dataset.loaded = "1";
+    } catch {
+      pre.textContent = "스크립트를 불러오지 못했습니다: " + url;
+    }
+  });
+});
+
+// ── 복사 버튼 ──────────────────────────────────────────────────────────────
+const toast = document.getElementById("toast");
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button.copy");
+  if (!btn) return;
+  const text = document.getElementById(btn.dataset.target).textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  btn.textContent = "복사됨 ✓";
+  btn.classList.add("done");
+  toast.classList.add("show");
+  setTimeout(() => {
+    btn.textContent = "복사";
+    btn.classList.remove("done");
+    toast.classList.remove("show");
+  }, 1500);
+});
+</script>
+</body>
+</html>
