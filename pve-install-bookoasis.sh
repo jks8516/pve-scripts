@@ -31,6 +31,7 @@ CT_PASS="${PASSWORD:-$(openssl rand -base64 12 2>/dev/null || echo ChangeMe123!)
 CTID="${CTID:-}"
 STORAGE="${STORAGE:-local-lvm}"
 BRIDGE="${BRIDGE:-vmbr0}"
+TEMPLATE_BASE="${TEMPLATE_BASE:-debian-12-standard}"
 BOOKS_PATH="${BOOKS_PATH:-}"
 WITH_REDIS="${WITH_REDIS:-1}"
 RUN_INSIDE=0
@@ -54,14 +55,27 @@ create_container() {
     command -v pct >/dev/null 2>&1 || msg_error "pct not found - run this on the Proxmox host."
     [ -z "$CTID" ] && var_nextid
 
-    msg_info "Download Debian 12 container template"
-    pveam update >/dev/null
-    TEMPLATE=$(pveam available --section system | awk '{print $2}' | grep -m 1 "^debian-12-standard\.")
-    [ -n "$TEMPLATE" ] || msg_error "No debian-12-standard template found in 'pveam available'."
-    pveam download local "$TEMPLATE" >/dev/null 2>&1 || \
-        ls "/var/lib/vz/template/cache/${TEMPLATE}" >/dev/null 2>&1 || \
-        msg_error "Failed to download template: $TEMPLATE"
-    msg_ok "Template downloaded"
+    msg_info "Download Debian container template"
+    TEMPLATE=""
+    # 1차: pveam 인덱스 조회 (社区 저장소일 때 동작)
+    pveam update >/dev/null 2>&1 || true
+    TEMPLATE=$(pveam available --section system 2>/dev/null | awk '{print $2}' | grep -m 1 "^${TEMPLATE_BASE}\.")
+    # 2차 폴백: download.proxmox.com 에서 직접 (엔터프라이즈 소스/인덱스 실패 환경 대응)
+    if [ -z "$TEMPLATE" ]; then
+        msg_info "pveam index has no ${TEMPLATE_BASE} - falling back to download.proxmox.com"
+        TEMPLATE=$(curl -fsSL "https://download.proxmox.com/images/system/" \
+            | grep -oE "${TEMPLATE_BASE}[0-9._-]*_amd64\.tar\.zst" | sort -V | tail -1)
+    fi
+    [ -n "$TEMPLATE" ] || msg_error "Could not find a ${TEMPLATE_BASE} template (pveam and download.proxmox.com both failed)."
+    # 템플릿 저장 경로: pveam은 'local' 스토리지 사용, 없으면 폴더 스토리지 직접 확인
+    VZTMPL_DIR="/var/lib/vz/template/cache"
+    if [ ! -f "${VZTMPL_DIR}/${TEMPLATE}" ]; then
+        mkdir -p "$VZTMPL_DIR"
+        curl -fsSL "https://download.proxmox.com/images/system/${TEMPLATE}" \
+            -o "${VZTMPL_DIR}/${TEMPLATE}" \
+            || msg_error "Failed to download template: $TEMPLATE"
+    fi
+    msg_ok "Template ready: ${TEMPLATE}"
 
     msg_info "Create container (VMID: ${CTID})"
     pct create "$CTID" "local:vztmpl/${TEMPLATE}" \
