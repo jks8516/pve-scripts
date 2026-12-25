@@ -11,7 +11,7 @@
 #
 #  Tunables via environment variables:
 #    CTID=101                # desired VMID (default: next free, auto)
-#    STORAGE=local-lvm       # rootfs storage
+#    STORAGE=local-lvm       # rootfs storage (default: auto-detected via pvesm)
 #    BRIDGE=vmbr0            # network bridge
 #    PASSWORD=xxxx           # container root password (default: random)
 #    BOOKS_PATH=/mnt/books   # bind-mount host books dir into CT at /data/books (ro)
@@ -29,7 +29,7 @@ APP_PORT=5930
 REPO_URL="https://github.com/leeyj/BookOasis_stable.git"
 CT_PASS="${PASSWORD:-$(openssl rand -base64 12 2>/dev/null || echo ChangeMe123!)}"
 CTID="${CTID:-}"
-STORAGE="${STORAGE:-local-lvm}"
+STORAGE="${STORAGE:-}"
 BRIDGE="${BRIDGE:-vmbr0}"
 TEMPLATE_BASE="${TEMPLATE_BASE:-debian-12-standard}"
 BOOKS_PATH="${BOOKS_PATH:-}"
@@ -48,12 +48,23 @@ var_nextid() {
     done
 }
 
+# Pick a storage that can hold container rootfs (rootdir content).
+# Prefers thin/LVM/ZFS over plain directory storage, but 'local' works too.
+detect_storage() {
+    local s
+    s=$(pvesm status -content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" && $1!="local" {print $1}' | head -1)
+    [ -z "$s" ] && s=$(pvesm status -content rootdir 2>/dev/null | awk 'NR>1 && $3=="active" {print $1}' | head -1)
+    [ -n "$s" ] || msg_error "No active storage with 'Container rootdir' content found (check 'pvesm status')."
+    STORAGE="$s"
+}
+
 # ============================================================================
 #  Step 1 (host): create the LXC, then run this script inside it
 # ============================================================================
 create_container() {
     command -v pct >/dev/null 2>&1 || msg_error "pct not found - run this on the Proxmox host."
     [ -z "$CTID" ] && var_nextid
+    [ -z "$STORAGE" ] && detect_storage
 
     msg_info "Download Debian container template"
     TEMPLATE=""
