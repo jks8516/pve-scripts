@@ -254,15 +254,21 @@ install_inside() {
     fi
 
     msg_info "Create service user"
-    id -u "$APP_USER" &>/dev/null || useradd -m -d "$APP_DIR" -s /bin/bash "$APP_USER"
+    id -u "$APP_USER" &>/dev/null || useradd -M -d "$APP_DIR" -s /bin/bash "$APP_USER"
+    mkdir -p "$APP_DIR"
+    chown "$APP_USER:$APP_USER" "$APP_DIR"
     msg_ok "Service user created"
 
     msg_info "Clone BookOasis source"
     if [ -d "$APP_DIR/.git" ]; then
         sudo -u "$APP_USER" git -C "$APP_DIR" pull --ff-only
     else
-        sudo -u "$APP_USER" git clone --depth 1 "$REPO_URL" "$APP_DIR" \
+        # Clone into a temp dir and merge (useradd may have left skeleton dotfiles in APP_DIR)
+        sudo -u "$APP_USER" git clone --depth 1 "$REPO_URL" "${APP_DIR}.clone" \
             || msg_error "git clone failed: $REPO_URL"
+        ( shopt -s dotglob nullglob; mv -f "${APP_DIR}.clone"/* "$APP_DIR"/ )
+        rmdir "${APP_DIR}.clone" 2>/dev/null || rm -rf "${APP_DIR}.clone"
+        chown -R "$APP_USER:$APP_USER" "$APP_DIR"
     fi
     msg_ok "Source cloned"
 
