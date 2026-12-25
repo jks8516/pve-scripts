@@ -20,8 +20,8 @@
 # ============================================================================
 
 # GitHub raw URL을 여기 지정하면 curl로 실행해도 컨테이너가 스크립트를 스스로 받아온다.
-# 예: https://<gitlab-id>.gitlab.io/pve-scripts/pve-install-bookoasis.sh
-SCRIPT_URL="${SCRIPT_URL:-https://leeyj.gitlab.io/pve-scripts/pve-install-bookoasis.sh}"
+# 예: https://jks8516.gitlab.io/pve-scripts/pve-install-bookoasis.sh
+SCRIPT_URL="${SCRIPT_URL:-https://jks8516.gitlab.io/pve-scripts/pve-install-bookoasis.sh}"
 
 # ----------------------- 전역 변수 -------------------------------------------
 APP_DIR="/opt/bookoasis"

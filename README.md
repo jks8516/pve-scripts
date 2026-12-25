@@ -10,16 +10,15 @@
 
 ## 사용법
 
-프로젝트 페이지가 배포되면( `https://<id>.gitlab.io/pve-scripts/` ) 웹 페이지에서
+프로젝트 페이지가 배포되면( <https://jks8516.gitlab.io/pve-scripts/> ) 웹 페이지에서
 설치 명령을 버튼 한 번으로 복사할 수 있습니다. 터미널에서는:
 
 ```bash
 # Proxmox 호스트에서 (LXC 생성 + 설치 전체 자동)
-SCRIPT_URL="https://<id>.gitlab.io/pve-scripts/pve-install-bookoasis.sh" \
-bash -c "$(curl -fsSL https://<id>.gitlab.io/pve-scripts/pve-install-bookoasis.sh)"
+bash -c "$(curl -fsSL https://jks8516.gitlab.io/pve-scripts/pve-install-bookoasis.sh)"
 
 # 이미 있는 LXC 안에서 설치만
-curl -fsSL https://<id>.gitlab.io/pve-scripts/pve-install-bookoasis.sh | bash -s -- --inside
+curl -fsSL https://jks8516.gitlab.io/pve-scripts/pve-install-bookoasis.sh | bash -s -- --inside
 ```
 
 ## 저장소 구조
