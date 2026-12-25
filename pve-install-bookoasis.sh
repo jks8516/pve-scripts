@@ -1,29 +1,28 @@
 #!/usr/bin/env bash
 
 # ============================================================================
-#  BookOasis (북 오아시스) - Proxmox VE LXC Installer (개인용 스크립트)
+#  BookOasis (遺??ㅼ븘?쒖뒪) - Proxmox VE LXC Installer (媛쒖씤???ㅽ겕由쏀듃)
 #  Repo: https://github.com/leeyj/BookOasis_stable
 #
-#  호스트(Proxmox)에서 실행하면 LXC(Debian 12)를 만들고 그 안에서 설치한다.
+#  ?몄뒪??Proxmox)?먯꽌 ?ㅽ뻾?섎㈃ LXC(Debian 12)瑜?留뚮뱾怨?洹??덉뿉???ㅼ튂?쒕떎.
 #    bash -c "$(curl -fsSL https://raw.githubusercontent.com/<ID>/pve-scripts/main/pve-install-bookoasis.sh)"
-#  이미 만들어진 LXC 안에서(컨테이너 셸에서) 실행하려면:
+#  ?대? 留뚮뱾?댁쭊 LXC ?덉뿉??而⑦뀒?대꼫 ?몄뿉?? ?ㅽ뻾?섎젮硫?
 #    bash pve-install-bookoasis.sh --inside
 #
-#  환경변수로 조정 가능:
-#    CTID=101                      # 원하는 VMID (기본: 다음 빈 ID 자동)
-#    STORAGE=local-lvm             # 저장소
-#    BRIDGE=vmbr0                  # 네트워크 브리지
-#    PASSWORD=xxxx                 # 컨테이너 root 비밀번호
-#    BOOKS_PATH=/mnt/books         # 호스트의 책 폴더를 컨테이너 /data/books(ro)로 바인드 마운트
-#    WITH_REDIS=1                  # Redis 설치 여부 (기본 1, 0이면 미설치)
-#    SCRIPT_URL=...                # curl로 실행할 때 컨테이너가 다시 받을 스크립트 URL
+#  ?섍꼍蹂?섎줈 議곗젙 媛??
+#    CTID=101                      # ?먰븯??VMID (湲곕낯: ?ㅼ쓬 鍮?ID ?먮룞)
+#    STORAGE=local-lvm             # ??μ냼
+#    BRIDGE=vmbr0                  # ?ㅽ듃?뚰겕 釉뚮━吏
+#    PASSWORD=xxxx                 # 而⑦뀒?대꼫 root 鍮꾨?踰덊샇
+#    BOOKS_PATH=/mnt/books         # ?몄뒪?몄쓽 梨??대뜑瑜?而⑦뀒?대꼫 /data/books(ro)濡?諛붿씤??留덉슫??#    WITH_REDIS=1                  # Redis ?ㅼ튂 ?щ? (湲곕낯 1, 0?대㈃ 誘몄꽕移?
+#    SCRIPT_URL=...                # curl濡??ㅽ뻾????而⑦뀒?대꼫媛 ?ㅼ떆 諛쏆쓣 ?ㅽ겕由쏀듃 URL
 # ============================================================================
 
-# GitHub raw URL을 여기 지정하면 curl로 실행해도 컨테이너가 스크립트를 스스로 받아온다.
-# 예: https://jks8516-blip.github.io/pve-scripts/pve-install-bookoasis.sh
-SCRIPT_URL="${SCRIPT_URL:-https://jks8516-blip.github.io/pve-scripts/pve-install-bookoasis.sh}"
+# GitHub raw URL???ш린 吏?뺥븯硫?curl濡??ㅽ뻾?대룄 而⑦뀒?대꼫媛 ?ㅽ겕由쏀듃瑜??ㅼ뒪濡?諛쏆븘?⑤떎.
+# ?? https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh
+SCRIPT_URL="${SCRIPT_URL:-https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh}"
 
-# ----------------------- 전역 변수 -------------------------------------------
+# ----------------------- ?꾩뿭 蹂??-------------------------------------------
 APP_DIR="/opt/bookoasis"
 APP_USER="bookoasis"
 APP_PORT=5930
@@ -49,21 +48,21 @@ msg_ok()    { echo -e "\e[32m_COMPLETED: $1\e[0m\n"; }
 msg_error() { echo -e "\e[1;31mERROR: $1\e[0m\n"; exit 1; }
 
 # ============================================================================
-#  1단계: LXC 생성 및 설치 스크립트 전달 (호스트에서 실행될 때)
+#  1?④퀎: LXC ?앹꽦 諛??ㅼ튂 ?ㅽ겕由쏀듃 ?꾨떖 (?몄뒪?몄뿉???ㅽ뻾????
 # ============================================================================
 create_container() {
-    command -v pct >/dev/null 2>&1 || msg_error "pct 명령을 찾을 수 없습니다. Proxmox 호스트에서 실행하세요."
+    command -v pct >/dev/null 2>&1 || msg_error "pct 紐낅졊??李얠쓣 ???놁뒿?덈떎. Proxmox ?몄뒪?몄뿉???ㅽ뻾?섏꽭??"
     [ -z "$CTID" ] && var_nextid
 
-    msg_info "Debian 12 템플릿 다운로드"
+    msg_info "Debian 12 ?쒗뵆由??ㅼ슫濡쒕뱶"
     pveam update >/dev/null
     TEMPLATE_NAME="debian-12-standard"
     MAPFILE < <(pveam available | awk "{print $2}" | grep -m 1 "${TEMPLATE_NAME}\.")
     TEMPLATE="${MAPFILE[0]}"
     pveam download local "$TEMPLATE" >/dev/null || true
-    msg_ok "템플릿 다운로드"
+    msg_ok "?쒗뵆由??ㅼ슫濡쒕뱶"
 
-    msg_info "컨테이너 생성 (VMID: ${CTID})"
+    msg_info "而⑦뀒?대꼫 ?앹꽦 (VMID: ${CTID})"
     pct create "$CTID" "local:vztmpl/${TEMPLATE}" \
         --unprivileged 1 \
         --cores 2 \
@@ -74,80 +73,80 @@ create_container() {
         --onboot 1 \
         --hostname bookoasis \
         --password "$CT_PASS" >/dev/null
-    # 책 폴더 바인드 마운트 (지정한 경우)
+    # 梨??대뜑 諛붿씤??留덉슫??(吏?뺥븳 寃쎌슦)
     if [ -n "$BOOKS_PATH" ]; then
-        [ -d "$BOOKS_PATH" ] || msg_error "BOOKS_PATH로 지정한 폴더가 없습니다: $BOOKS_PATH"
+        [ -d "$BOOKS_PATH" ] || msg_error "BOOKS_PATH濡?吏?뺥븳 ?대뜑媛 ?놁뒿?덈떎: $BOOKS_PATH"
         pct set "$CTID" -mp0 "${BOOKS_PATH},mp=/data/books,ro=1"
     fi
     pct start "$CTID"
-    echo -e "\e[33m컨테이너 root 비밀번호: ${CT_PASS}\e[0m"
-    msg_ok "컨테이너 생성"
+    echo -e "\e[33m而⑦뀒?대꼫 root 鍮꾨?踰덊샇: ${CT_PASS}\e[0m"
+    msg_ok "而⑦뀒?대꼫 ?앹꽦"
 
-    # 설치 진행: 파일로 실행한 경우엔 스크립트를 push, curl로 실행한 경우엔 컨테이너가 직접 받음
-    msg_info "컨테이너 내부 설치 진행"
+    # ?ㅼ튂 吏꾪뻾: ?뚯씪濡??ㅽ뻾??寃쎌슦???ㅽ겕由쏀듃瑜?push, curl濡??ㅽ뻾??寃쎌슦??而⑦뀒?대꼫媛 吏곸젒 諛쏆쓬
+    msg_info "而⑦뀒?대꼫 ?대? ?ㅼ튂 吏꾪뻾"
     sleep 5
     if [ -f "$0" ]; then
         pct push "$CTID" "$0" "/root/pve-install-bookoasis.sh"
         pct exec "$CTID" -- bash -c "bash /root/pve-install-bookoasis.sh --inside"
     else
-        # 호스트에서 받아서 push (컨테이너에는 아직 curl이 없을 수 있음)
-        [ -n "$SCRIPT_URL" ] || msg_error "curl 실행 시에는 SCRIPT_URL 환경변수를 지정하세요."
+        # ?몄뒪?몄뿉??諛쏆븘??push (而⑦뀒?대꼫?먮뒗 ?꾩쭅 curl???놁쓣 ???덉쓬)
+        [ -n "$SCRIPT_URL" ] || msg_error "curl ?ㅽ뻾 ?쒖뿉??SCRIPT_URL ?섍꼍蹂?섎? 吏?뺥븯?몄슂."
         curl -fsSL "$SCRIPT_URL" -o /tmp/pve-install-bookoasis.sh \
-            || msg_error "SCRIPT_URL 다운로드 실패: $SCRIPT_URL"
+            || msg_error "SCRIPT_URL ?ㅼ슫濡쒕뱶 ?ㅽ뙣: $SCRIPT_URL"
         pct push "$CTID" /tmp/pve-install-bookoasis.sh "/root/pve-install-bookoasis.sh"
         pct exec "$CTID" -- bash /root/pve-install-bookoasis.sh --inside
     fi
-    msg_ok "컨테이너 내부 설치 완료"
+    msg_ok "而⑦뀒?대꼫 ?대? ?ㅼ튂 ?꾨즺"
 
     IP=$(pct exec "$CTID" -- hostname -I | awk '{print $1}')
     echo -e "\e[1;32m"
-    echo "  BookOasis 설치 완료!"
+    echo "  BookOasis ?ㅼ튂 ?꾨즺!"
     echo "  URL:      http://${IP}:${APP_PORT}"
-    echo "  로그인:   admin / admin  (첫 로그인 후 비밀번호 변경하세요)"
+    echo "  濡쒓렇??   admin / admin  (泥?濡쒓렇????鍮꾨?踰덊샇 蹂寃쏀븯?몄슂)"
     echo -e "\e[0m"
 }
 
 # ============================================================================
-#  2단계: 컨테이너 내부 실제 설치
+#  2?④퀎: 而⑦뀒?대꼫 ?대? ?ㅼ젣 ?ㅼ튂
 # ============================================================================
 install_inside() {
-    [ "$(id -u)" -ne 0 ] && msg_error "root로 실행하세요."
+    [ "$(id -u)" -ne 0 ] && msg_error "root濡??ㅽ뻾?섏꽭??"
 
     export DEBIAN_FRONTEND=noninteractive
 
-    msg_info "필수 패키지 설치"
+    msg_info "?꾩닔 ?⑦궎吏 ?ㅼ튂"
     apt-get update -qq
     apt-get install -yqq git curl python3 python3-venv python3-pip \
         libxml2-dev libxslt1-dev libjpeg-dev zlib1g-dev \
         ca-certificates sudo >/dev/null 2>&1
-    msg_ok "패키지 설치"
+    msg_ok "?⑦궎吏 ?ㅼ튂"
 
     if [ "$WITH_REDIS" = "1" ]; then
-        msg_info "Redis 설치 (진행도 캐시용, 선택 기능)"
+        msg_info "Redis ?ㅼ튂 (吏꾪뻾??罹먯떆?? ?좏깮 湲곕뒫)"
         apt-get install -yqq redis-server >/dev/null 2>&1
         systemctl enable --now redis-server >/dev/null 2>&1
-        msg_ok "Redis 설치"
+        msg_ok "Redis ?ㅼ튂"
     fi
 
-    msg_info "서비스 계정 생성"
+    msg_info "?쒕퉬??怨꾩젙 ?앹꽦"
     id -u "$APP_USER" &>/dev/null || useradd -m -d "$APP_DIR" -s /bin/bash "$APP_USER"
-    msg_ok "서비스 계정 생성"
+    msg_ok "?쒕퉬??怨꾩젙 ?앹꽦"
 
-    msg_info "BookOasis 소스 클론"
+    msg_info "BookOasis ?뚯뒪 ?대줎"
     if [ -d "$APP_DIR/.git" ]; then
         sudo -u "$APP_USER" git -C "$APP_DIR" pull --ff-only
     else
         sudo -u "$APP_USER" git clone --depth 1 "$REPO_URL" "$APP_DIR"
     fi
-    msg_ok "소스 클론"
+    msg_ok "?뚯뒪 ?대줎"
 
-    msg_info "Python 가상환경 및 의존성 설치 (onnxruntime 포함이라 좀 걸립니다)"
+    msg_info "Python 媛?곹솚寃?諛??섏〈???ㅼ튂 (onnxruntime ?ы븿?대씪 醫 嫄몃┰?덈떎)"
     sudo -u "$APP_USER" python3 -m venv "$APP_DIR/venv"
     sudo -u "$APP_USER" "$APP_DIR/venv/bin/pip" install --upgrade pip >/dev/null
     sudo -u "$APP_USER" "$APP_DIR/venv/bin/pip" install -r "$APP_DIR/requirements.txt" >/dev/null
-    msg_ok "의존성 설치"
+    msg_ok "?섏〈???ㅼ튂"
 
-    msg_info ".env 설정 생성"
+    msg_info ".env ?ㅼ젙 ?앹꽦"
     if [ ! -f "$APP_DIR/.env" ]; then
         sudo -u "$APP_USER" cp "$APP_DIR/.env.example" "$APP_DIR/.env"
         SECRET=$(openssl rand -hex 32)
@@ -159,9 +158,9 @@ install_inside() {
             sed -i "s|^REDIS_URL=.*|#REDIS_URL=|" "$APP_DIR/.env"
         fi
     fi
-    msg_ok ".env 설정 생성"
+    msg_ok ".env ?ㅼ젙 ?앹꽦"
 
-    msg_info "systemd 서비스 등록"
+    msg_info "systemd ?쒕퉬???깅줉"
     cat > /etc/systemd/system/bookoasis.service <<EOF
 [Unit]
 Description=BookOasis Media Server
@@ -181,20 +180,20 @@ WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
     systemctl enable --now bookoasis.service
-    msg_ok "systemd 서비스 등록"
+    msg_ok "systemd ?쒕퉬???깅줉"
 
     local ip
     ip=$(hostname -I | awk '{print $1}')
     echo -e "\e[1;32m"
-    echo "  BookOasis 설치 완료!"
+    echo "  BookOasis ?ㅼ튂 ?꾨즺!"
     echo "  URL:      http://${ip}:${APP_PORT}"
-    echo "  로그인:   admin / admin  (첫 로그인 후 비밀번호 변경하세요)"
-    echo "  설정파일: ${APP_DIR}/.env   (책 경로는 웹 UI에서 등록)"
-    echo "  서비스:   systemctl {status|restart} bookoasis"
+    echo "  濡쒓렇??   admin / admin  (泥?濡쒓렇????鍮꾨?踰덊샇 蹂寃쏀븯?몄슂)"
+    echo "  ?ㅼ젙?뚯씪: ${APP_DIR}/.env   (梨?寃쎈줈????UI?먯꽌 ?깅줉)"
+    echo "  ?쒕퉬??   systemctl {status|restart} bookoasis"
     echo -e "\e[0m"
 }
 
-# ----------------------- 실행 ----------------------------------------------
+# ----------------------- ?ㅽ뻾 ----------------------------------------------
 if [ "$RUN_INSIDE" = "1" ]; then
     install_inside
 else
