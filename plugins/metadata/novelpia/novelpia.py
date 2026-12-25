@@ -98,6 +98,7 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
 
     # ---------------------------------------------------------------- search
     def search(self, db_type, query):
+        print(f"[NovelpiaMetadataProvider] search db_type={db_type!r} query={query!r}")
         q = str(query or '').strip()
         if not q:
             return {'success': True, 'items': []}
@@ -153,6 +154,7 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
             self.cache_set(cache_key, json.dumps(items, ensure_ascii=False), ttl=600)
         except Exception:
             pass
+        print(f"[NovelpiaMetadataProvider] search q={q!r} -> {len(items)} items")
         return {'success': True, 'items': items}
 
     # ----------------------------------------------------------------- apply
