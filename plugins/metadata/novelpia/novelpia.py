@@ -89,8 +89,10 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
             'title': (raw.get('novel_name') or '').strip(),
             'author': (raw.get('writer_nick') or '').strip(),
             'publisher': '노벨피아',
-            'summary': self._summary_text(raw),
+            'description': self._summary_text(raw),
+            'pubDate': _STATUS_TEXT.get(raw.get('novel_status'), ''),
             'cover': self._cover_url(raw),
+            'link': '%s/novel/%s' % (_SITE, novel_no),
             # apply()에서 재사용할 원본 식별자 (코어는 모르는 추가 키, 그대로 전달됨)
             'novelpia_no': str(novel_no),
             'url': '%s/novel/%s' % (_SITE, novel_no),
@@ -101,13 +103,13 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
         print(f"[NovelpiaMetadataProvider] search db_type={db_type!r} query={query!r}")
         q = str(query or '').strip()
         if not q:
-            return {'success': True, 'items': []}
+            return []
 
         cache_key = 'search:' + hashlib.md5(q.encode('utf-8')).hexdigest()
         cached = self.cache_get(cache_key)
         if cached:
             try:
-                return {'success': True, 'items': json.loads(cached)}
+                return json.loads(cached)
             except ValueError:
                 pass
 
@@ -123,7 +125,8 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
         try:
             data = self._http_get_json(_PROC_URL + '?' + params)
         except Exception as exc:  # 네트워크/파싱 실패
-            return {'success': False, 'error': '노벨피아 검색 실패: %s' % exc}
+            print(f"[NovelpiaMetadataProvider] search failed: {exc}")
+            return []
 
         if data.get('status') != 200 or not isinstance(data.get('list'), list):
             # 제목 전용 검색에서 없으면 전체 검색으로 한 번 더
@@ -131,9 +134,11 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
             try:
                 data = self._http_get_json(_PROC_URL + '?' + params)
             except Exception as exc:
-                return {'success': False, 'error': '노벨피아 검색 실패: %s' % exc}
+                print(f"[NovelpiaMetadataProvider] search fallback failed: {exc}")
+                return []
             if data.get('status') != 200 or not isinstance(data.get('list'), list):
-                return {'success': False, 'error': '노벨피아 응답 형식이 예상과 다릅니다.'}
+                print("[NovelpiaMetadataProvider] unexpected response shape")
+                return []
 
         items = []
         q_norm = re.sub(r'[\s\W_]+', '', q).lower()
@@ -155,7 +160,7 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
         except Exception:
             pass
         print(f"[NovelpiaMetadataProvider] search q={q!r} -> {len(items)} items")
-        return {'success': True, 'items': items}
+        return items
 
     # ----------------------------------------------------------------- apply
     def apply(self, db_type, book_id, item_data):
@@ -165,7 +170,7 @@ class NovelpiaMetadataProvider(BaseMetadataProvider):
         if not novelpia_no and not source_url:
             return False, '노벨피아 정보가 없는 항목입니다.'
 
-        summary = str(item_data.get('summary') or '').strip()
+        summary = str(item_data.get('description') or item_data.get('summary') or '').strip()
         cover = str(item_data.get('cover') or '').strip()
         if not summary and not cover:
             return False, '적용할 줄거리/커버가 없습니다.'
