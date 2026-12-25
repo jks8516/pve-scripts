@@ -57,17 +57,17 @@ create_container() {
 
     msg_info "Download Debian container template"
     TEMPLATE=""
-    # 1차: pveam 인덱스 조회 (社区 저장소일 때 동작)
+    # 1st try: pveam index (works with the community repository)
     pveam update >/dev/null 2>&1 || true
     TEMPLATE=$(pveam available --section system 2>/dev/null | awk '{print $2}' | grep -m 1 "^${TEMPLATE_BASE}\.")
-    # 2차 폴백: download.proxmox.com 에서 직접 (엔터프라이즈 소스/인덱스 실패 환경 대응)
+    # Fallback: fetch directly from download.proxmox.com (enterprise repos / broken index)
     if [ -z "$TEMPLATE" ]; then
         msg_info "pveam index has no ${TEMPLATE_BASE} - falling back to download.proxmox.com"
         TEMPLATE=$(curl -fsSL "https://download.proxmox.com/images/system/" \
             | grep -oE "${TEMPLATE_BASE}[0-9._-]*_amd64\.tar\.zst" | sort -V | tail -1)
     fi
     [ -n "$TEMPLATE" ] || msg_error "Could not find a ${TEMPLATE_BASE} template (pveam and download.proxmox.com both failed)."
-    # 템플릿 저장 경로: pveam은 'local' 스토리지 사용, 없으면 폴더 스토리지 직접 확인
+    # Ensure the template file exists in the local vztmpl cache
     VZTMPL_DIR="/var/lib/vz/template/cache"
     if [ ! -f "${VZTMPL_DIR}/${TEMPLATE}" ]; then
         mkdir -p "$VZTMPL_DIR"
