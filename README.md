@@ -8,6 +8,7 @@
 | --- | --- |
 | [pve-install-bookoasis.sh](pve-install-bookoasis.sh) | BookOasis(북 오아시스)를 LXC로 설치 (Debian 12, 포트 5930) |
 | [pve-install-komga-enhanced.sh](pve-install-komga-enhanced.sh) | Komga Enhanced(다운로더 내장)를 LXC + Docker로 설치 (포트 25600) |
+| [pve-install-bookkor-dl.sh](pve-install-bookkor-dl.sh) | 북코(Bookkor) 웹소설 다운로더를 LXC 안에 설치 — 시드 목록 → EPUB/TXT, systemd timer로 매일 자동 (LXC 안에서 실행) |
 
 ## 사용법
 
