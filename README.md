@@ -7,6 +7,7 @@
 | 스크립트 | 설명 |
 | --- | --- |
 | [pve-install-bookoasis.sh](pve-install-bookoasis.sh) | BookOasis(북 오아시스)를 LXC로 설치 (Debian 12, 포트 5930) |
+| [pve-install-komga-enhanced.sh](pve-install-komga-enhanced.sh) | Komga Enhanced(다운로더 내장)를 LXC + Docker로 설치 (포트 25600) |
 
 ## 사용법
 
@@ -21,7 +22,7 @@ bash -c "$(curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasi
 curl -fsSL https://jks8516.github.io/pve-scripts/pve-install-bookoasis.sh | bash -s -- --inside
 ```
 
-옵션은 명령 앞에 `KEY=value` 형태로 붙입니다 (`CTID`, `STORAGE`, `BRIDGE`, `CT_CORES`, `CT_MEMORY`, `CT_DISK`, `PASSWORD`, `BOOKS_PATH`, `WITH_REDIS`).
+옵션은 명령 앞에 `KEY=value` 형태로 붙입니다 (`CTID`, `STORAGE`, `BRIDGE`, `CT_CORES`, `CT_MEMORY`, `CT_DISK`, `PASSWORD`, `BOOKS_PATH`, `WITH_REDIS`). Komga Enhanced는 대신 `MANGA_PATH`(읽기쓰기 라이브러리 폴더), `KOMGA_PORT`를 받습니다.
 
 대화형 설정(VMID·저장소·사양 등을 whiptail로 물어서 진행)을 쓰려면:
 
