@@ -84,6 +84,12 @@ const SCRIPTS = [
     desc: "북코(Bookkor) 웹소설을 시드 목록으로 받아 EPUB/TXT로 저장 — LXC 안에 설치, systemd timer로 매일 자동. 출력 폴더를 Komga/BookOasis 라이브러리로 지정 (LXC 안에서 실행)",
     repo: "https://bookkor.com",
   },
+  {
+    file: "pve-install-freellmapi.sh",
+    name: "FreeLLMAPI",
+    desc: "FreeLLMAPI(87개 무료 LLM을 하나의 OpenAI 호환 엔드포인트로)를 LXC(Debian 12) + Docker로 설치 — 통합 키/폴백 라우팅 대시보드, 포트 3001",
+    repo: "https://github.com/tashfeenahmed/freellmapi",
+  },
 ];
 
 // Pages 배포 위치 기준 URL (로컬에서 열 때도 동작)
