@@ -215,15 +215,20 @@ create_container() {
     msg_ok "Install inside container finished"
 
     IP=$(pct exec "$CTID" -- hostname -I | awk '{print $1}')
+    # Grab the one-time first-run setup code from the container log (if any).
+    SETUP_CODE=$(pct exec "$CTID" -- sh -c "docker logs freellmapi 2>&1 | grep -m1 -oE 'setup code: [A-Za-z0-9]+' | awk '{print \$3}'" 2>/dev/null)
     echo -e "\e[1;32m"
     echo "  FreeLLMAPI installed successfully!"
     echo "  VMID:      ${CTID}"
     echo "  URL:       http://${IP}:${APP_PORT}"
     echo "  API base:  http://${IP}:${APP_PORT}/v1"
     echo "  First run: open the URL and create the dashboard account."
-    if [ "$LAN_BIND" = "1" ]; then
-        echo "             LAN bind needs a one-time setup code - read it with:"
-        echo "             pct exec ${CTID} -- docker logs freellmapi"
+    if [ -n "$SETUP_CODE" ]; then
+        echo "  Setup code: ${SETUP_CODE}"
+        echo "             enter it in the 'Setup code' field of the account form."
+    elif [ "$LAN_BIND" = "1" ]; then
+        echo "             if the form asks for a setup code, read it with:"
+        echo "             pct exec ${CTID} -- docker logs freellmapi | grep 'setup code'"
     fi
     echo -e "\e[0m"
 }
@@ -293,6 +298,15 @@ install_inside() {
         || msg_error "docker run failed."
     msg_ok "FreeLLMAPI container started"
 
+    # First run (non-loopback bind) prints a one-time setup code to create the
+    # first account. Grab it from the log so the user does not have to hunt.
+    SETUP_CODE=""
+    for _ in 1 2 3 4 5 6; do
+        SETUP_CODE=$(docker logs freellmapi 2>&1 | grep -m1 -oE 'setup code: [A-Za-z0-9]+' | awk '{print $3}')
+        [ -n "$SETUP_CODE" ] && break
+        sleep 2
+    done
+
     local ip
     ip=$(hostname -I | awk '{print $1}')
     echo -e "\e[1;32m"
@@ -300,8 +314,13 @@ install_inside() {
     echo "  URL:        http://${ip}:${APP_PORT}"
     echo "  API base:   http://${ip}:${APP_PORT}/v1  (unified key from the Keys page)"
     echo "  Data dir:   ${DATA_DIR} (.env = encryption key, do not change it)"
-    echo "  First run:  create the dashboard account; if the login form asks for a"
-    echo "              setup code: docker logs freellmapi | grep 'setup code'"
+    if [ -n "$SETUP_CODE" ]; then
+        echo "  Setup code: ${SETUP_CODE}  <- enter it in the first-run account form"
+        echo "              (one-time; valid until the account is created)"
+    else
+        echo "  First run:  create the dashboard account; if the login form asks for a"
+        echo "              setup code: docker logs freellmapi | grep 'setup code'"
+    fi
     echo "  Update:     docker rm -f freellmapi && re-run this script (--inside)"
     echo -e "\e[0m"
 }
